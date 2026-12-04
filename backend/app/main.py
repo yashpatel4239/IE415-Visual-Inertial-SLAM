@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.config import settings
 from backend.app.api.v1.router import api_router
+from backend.app.api.v1.endpoints import datasets as datasets_endpoint
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -25,6 +26,13 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+app.add_api_route(
+    "/api/datasets/{dataset_id:path}",
+    datasets_endpoint.delete_dataset,
+    methods=["DELETE"],
+    tags=["datasets"],
+    response_model=dict,
+)
 
 
 @app.get("/health", tags=["system"])

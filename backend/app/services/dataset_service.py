@@ -1,11 +1,14 @@
 import csv
 import json
 import os
+import re
 import shutil
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+_DATASET_ID_PATTERN = re.compile(r"^[A-Za-z0-9_\-\.]+$")
 
 import cv2
 import numpy as np
@@ -429,6 +432,155 @@ class DatasetService:
             preview_frame_count=0,
             first_frame_path=None,
         )
+
+    @staticmethod
+    def validate_dataset_id(dataset_id: str) -> None:
+        """Validates dataset_id strictly to prevent path traversal."""
+        if (
+            not dataset_id
+            or dataset_id in (".", "..")
+            or ".." in dataset_id
+            or "/" in dataset_id
+            or "\\" in dataset_id
+            or not _DATASET_ID_PATTERN.fullmatch(dataset_id)
+        ):
+            raise ValueError(
+                f"Invalid dataset_id '{dataset_id}'. Allowed characters: letters, digits, '_', '-', '.' without path traversal."
+            )
+
+    def resolve_safe_dataset_dir(self, dataset_id: str) -> Path:
+        """Validates dataset_id and ensures resolved path is directly inside extracted_dir."""
+        self.validate_dataset_id(dataset_id)
+        extracted_root = self.extracted_dir.resolve()
+        target_dir = (extracted_root / dataset_id).resolve()
+        if target_dir.parent != extracted_root:
+            raise ValueError(
+                f"Resolved path '{target_dir}' is outside extracted-datasets root '{extracted_root}'."
+            )
+        return target_dir
+
+    @staticmethod
+    def get_blocking_active_calibration_id(dataset_id: str) -> Optional[str]:
+        """Returns the active calibration ID if it was built from `dataset_id`."""
+        try:
+            from backend.app.services.calibration_service import calibration_service
+
+            active = calibration_service.get_active_calibration()
+            if active is None:
+                return None
+            calib_id = active.calibration_id or ""
+            calib_ds = active.dataset_id or ""
+            if (
+                calib_ds == dataset_id
+                or calib_ds.startswith(f"{dataset_id}_pooled_")
+                or calib_id == f"calib_{dataset_id}"
+                or calib_id.startswith(f"calib_{dataset_id}_")
+            ):
+                return calib_id
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
+    def clear_dataset_caches(dataset_id: str) -> None:
+        """Purges all in-memory caches referencing `dataset_id` across services and endpoints."""
+        try:
+            from backend.app.services.mapping_service import _room_map_cache, _mapping_r_cb_cache
+
+            for key in [k for k in list(_room_map_cache.keys()) if k[0] == dataset_id]:
+                _room_map_cache.pop(key, None)
+            _mapping_r_cb_cache.pop(dataset_id, None)
+        except Exception:
+            pass
+
+        try:
+            from backend.app.services.es_ekf_service import _extrinsic_cache
+
+            _extrinsic_cache.pop(dataset_id, None)
+        except Exception:
+            pass
+
+        try:
+            from backend.app.services.extrinsic_calibration_service import _extrinsic_result_cache
+
+            for key in [k for k in list(_extrinsic_result_cache.keys()) if k[0] == dataset_id]:
+                _extrinsic_result_cache.pop(key, None)
+        except Exception:
+            pass
+
+        try:
+            from backend.app.services.task_manager import dataset_task_manager
+
+            dataset_task_manager.clear_dataset_jobs(dataset_id)
+        except Exception:
+            pass
+
+        for mod_path, cache_attr in (
+            ("backend.app.api.v1.endpoints.mapping", "_map_cache"),
+            ("backend.app.api.v1.endpoints.fusion", "_fusion_cache"),
+            ("backend.app.api.v1.endpoints.evaluation", "_eval_cache"),
+        ):
+            try:
+                import importlib
+
+                mod = importlib.import_module(mod_path)
+                cache_dict = getattr(mod, cache_attr, None)
+                if isinstance(cache_dict, dict):
+                    cache_dict.pop(dataset_id, None)
+            except Exception:
+                pass
+
+    def move_dataset_to_trash(self, dataset_id: str, force: bool = False) -> dict:
+        """Safely moves an extracted dataset folder (and matching uploaded ZIP) to <DATA_ROOT>/trash/."""
+        target_dir = self.resolve_safe_dataset_dir(dataset_id)
+        if not target_dir.exists() or not target_dir.is_dir():
+            raise FileNotFoundError(f"Dataset '{dataset_id}' not found in '{self.extracted_dir}'.")
+
+        blocking_calib = self.get_blocking_active_calibration_id(dataset_id)
+        if blocking_calib and not force:
+            raise PermissionError(
+                f"Cannot delete dataset '{dataset_id}': it is used by the active calibration profile "
+                f"'{blocking_calib}'. Pass ?force=true to override."
+            )
+
+        from backend.app.services.task_manager import dataset_task_manager
+
+        acquired, busy_msg = dataset_task_manager.try_acquire_dataset(dataset_id, "DELETE")
+        if not acquired:
+            raise RuntimeError(busy_msg or f"Dataset '{dataset_id}' is busy.")
+
+        try:
+            data_root = self.extracted_dir.resolve().parent
+            trash_dir = data_root / "trash"
+            trash_dir.mkdir(parents=True, exist_ok=True)
+
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            dest_name = f"{dataset_id}_{ts}"
+            dest_dir = trash_dir / dest_name
+            counter = 1
+            while dest_dir.exists():
+                dest_name = f"{dataset_id}_{ts}_{counter}"
+                dest_dir = trash_dir / dest_name
+                counter += 1
+
+            shutil.move(str(target_dir), str(dest_dir))
+
+            moved_zip_to: Optional[str] = None
+            upload_root = self.upload_dir.resolve()
+            zip_candidate = (upload_root / f"{dataset_id}.zip").resolve()
+            if zip_candidate.parent == upload_root and zip_candidate.is_file():
+                dest_zip = trash_dir / f"{dest_name}.zip"
+                shutil.move(str(zip_candidate), str(dest_zip))
+                moved_zip_to = str(dest_zip)
+
+            self.clear_dataset_caches(dataset_id)
+            return {
+                "deleted": dataset_id,
+                "moved_to": str(dest_dir),
+                "moved_zip_to": moved_zip_to,
+            }
+        finally:
+            dataset_task_manager.release_dataset(dataset_id)
 
 
 dataset_service = DatasetService()

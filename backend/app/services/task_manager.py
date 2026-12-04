@@ -151,5 +151,12 @@ class DatasetTaskManager:
                 }
             return dict(job)
 
+    def clear_dataset_jobs(self, dataset_id: str) -> None:
+        """Removes all cached job entries for `dataset_id`."""
+        with self._lock:
+            keys_to_remove = [k for k in self._jobs if k[0] == dataset_id]
+            for k in keys_to_remove:
+                self._jobs.pop(k, None)
+
 
 dataset_task_manager = DatasetTaskManager()

@@ -1,6 +1,6 @@
 import shutil
 from pathlib import Path
-from fastapi import APIRouter, UploadFile, File, HTTPException, status
+from fastapi import APIRouter, UploadFile, File, HTTPException, Query, status
 from fastapi.responses import FileResponse
 
 from backend.app.core.config import settings
@@ -107,3 +107,24 @@ def get_dataset_preview(dataset_id: str):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Preview file missing on disk.")
 
     return FileResponse(frame_path, media_type="image/jpeg")
+
+
+@router.delete("/{dataset_id:path}", response_model=dict)
+def delete_dataset(
+    dataset_id: str,
+    force: bool = Query(False, description="Allow moving dataset used by active calibration profile to trash"),
+) -> dict:
+    """Safely moves the extracted dataset folder (and matching ZIP) to <DATA_ROOT>/trash/."""
+    try:
+        return dataset_service.move_dataset_to_trash(dataset_id, force=force)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except (PermissionError, RuntimeError) as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to move dataset '{dataset_id}' to trash: {str(e)}",
+        )
