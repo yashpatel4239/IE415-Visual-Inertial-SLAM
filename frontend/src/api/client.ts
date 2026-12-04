@@ -137,6 +137,20 @@ export const apiClient = {
     return `${API_BASE}/datasets/${datasetId}/preview`;
   },
 
+  async deleteDataset(
+    datasetId: string,
+    force: boolean = false
+  ): Promise<{ deleted: string; moved_to: string; moved_zip_to?: string | null }> {
+    const res = await axios.delete<{ deleted: string; moved_to: string; moved_zip_to?: string | null }>(
+      `http://127.0.0.1:8000/api/datasets/${encodeURIComponent(datasetId)}`,
+      {
+        params: force ? { force: true } : undefined,
+        timeout: DEFAULT_HTTP_TIMEOUT_MS,
+      }
+    );
+    return res.data;
+  },
+
   // ── Phase 2: Calibration APIs ─────────────────────────────────────────────
 
   async getTargetSpecification(): Promise<TargetSpecification> {

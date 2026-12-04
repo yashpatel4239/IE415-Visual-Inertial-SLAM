@@ -66,6 +66,20 @@ export const App: React.FC = () => {
     setSelectedDatasetDetail(result);
   };
 
+  const handleDeleteDataset = async (datasetId: string) => {
+    await apiClient.deleteDataset(datasetId);
+    const list = await apiClient.listDatasets();
+    setDatasets(list);
+    if (selectedDatasetId === datasetId) {
+      if (list.length > 0) {
+        await selectDataset(list[0].dataset_id);
+      } else {
+        setSelectedDatasetId(null);
+        setSelectedDatasetDetail(null);
+      }
+    }
+  };
+
   useEffect(() => {
     checkStatus();
     loadDatasets();
@@ -98,6 +112,7 @@ export const App: React.FC = () => {
             onRefreshList={loadDatasets}
             onSelectDataset={selectDataset}
             onUploadSuccess={handleUploadSuccess}
+            onDeleteDataset={handleDeleteDataset}
           />
         )}
 
