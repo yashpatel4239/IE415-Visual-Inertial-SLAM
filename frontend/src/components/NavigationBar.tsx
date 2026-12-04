@@ -24,7 +24,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
   selectedDatasetId,
   datasetCount,
 }) => {
-  const tabs: { id: NavigationTab; label: string; icon: React.ReactNode; phaseBadge?: string }[] = [
+  const tabs: { id: NavigationTab; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
     {
       id: 'datasets',
@@ -35,37 +35,31 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
       id: 'calibration',
       label: 'Camera Calibration',
       icon: <Target className="w-4 h-4" />,
-      phaseBadge: 'Phase 2',
     },
     {
       id: 'vision',
       label: '2D Vision',
       icon: <Eye className="w-4 h-4" />,
-      phaseBadge: 'Phase 2',
     },
     {
       id: 'imu',
       label: 'IMU Analytics',
       icon: <Activity className="w-4 h-4" />,
-      phaseBadge: 'Phase 3',
     },
     {
       id: 'viewer3d',
       label: '3D SLAM Viewer',
       icon: <Boxes className="w-4 h-4" />,
-      phaseBadge: 'Phase 4',
     },
     {
       id: 'evaluation',
       label: 'Evaluation',
       icon: <LineChart className="w-4 h-4" />,
-      phaseBadge: 'Phase 5',
     },
     {
       id: 'replay',
       label: 'Experiment Replay',
       icon: <History className="w-4 h-4" />,
-      phaseBadge: 'Phase 5',
     },
   ];
 
@@ -86,17 +80,6 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             >
               {tab.icon}
               <span>{tab.label}</span>
-              {tab.phaseBadge && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-                    isActive
-                      ? 'bg-sky-500/25 text-sky-300'
-                      : 'bg-slate-800 text-slate-500'
-                  }`}
-                >
-                  {tab.phaseBadge}
-                </span>
-              )}
             </button>
           );
         })}
