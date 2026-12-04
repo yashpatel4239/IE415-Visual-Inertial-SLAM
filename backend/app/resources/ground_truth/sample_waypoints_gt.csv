@@ -1,0 +1,21 @@
+# Floor Tape Waypoint Ground Truth Specification
+# Format: waypoint_id,x_meters,y_meters,z_meters[,t_sec]
+#
+# Marker-0 Frame Axis Convention:
+#   - Origin: Center of ArUco Marker 0
+#   - X-axis: Points RIGHT along the marker surface
+#   - Y-axis: Points DOWN along the marker surface
+#   - Z-axis: Points OUT of the marker surface (Right-Handed)
+#
+# Timing Note:
+#   - Physical recording protocol: pause for >= 1.5 seconds at each designated floor waypoint.
+#   - The 5th column (t_sec) is OPTIONAL.
+#   - If t_sec is omitted, automatic stationary stop detection matches detected stops
+#     in temporal order to each waypoint ID.
+#   - If t_sec is provided, it explicitly overrides the stop timing.
+#
+wp_start,0.000,0.000,0.000,1.500
+wp_corner_1,1.500,0.000,0.000
+wp_corner_2,3.000,1.200,-0.050
+wp_corner_3,1.500,2.400,0.000
+wp_return,0.000,0.000,0.000

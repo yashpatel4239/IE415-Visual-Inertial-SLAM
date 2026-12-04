@@ -1,0 +1,16 @@
+# Landmark Ground Truth Specification (Milestone M5 / M6)
+# Coordinates in the primary marker world frame {W} (Marker 0 origin: T_wm0 = I)
+#
+# Marker-0 Frame Axis Convention (OpenCV / ArUco standard):
+#   - Origin: Center of ArUco Marker 0 (x=0, y=0, z=0)
+#   - X-axis: Points to the RIGHT along the marker surface (from marker left edge to right edge)
+#   - Y-axis: Points DOWN along the marker surface (from marker top edge to bottom edge)
+#   - Z-axis: Points perpendicularly OUT of the marker surface towards the observer (Right-Handed, out-of-plane)
+#
+# Format: marker_id,x_meters,y_meters,z_meters
+0,0.000,0.000,0.000
+1,1.520,0.000,0.000
+2,3.150,-0.050,0.120
+3,3.180,2.450,-0.050
+4,1.600,2.480,0.020
+5,0.050,2.420,-0.080
