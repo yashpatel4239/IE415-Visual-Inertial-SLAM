@@ -3,8 +3,16 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation as R_sci
 
+from backend.app.core.config import settings
 from backend.app.models.schemas import EsEkfRequest
 from backend.app.services.es_ekf_service import es_ekf_service
+
+
+def _require_dataset(dataset_id: str) -> None:
+    if not (settings.EXTRACTED_DIR / dataset_id).exists() and not (
+        settings.FALLBACK_DATA_DIR / "extracted" / dataset_id
+    ).exists():
+        pytest.skip(f"Real dataset '{dataset_id}' not present in F: or fallback storage.")
 
 
 class TestEsEkfMathematics:
@@ -105,6 +113,7 @@ class TestEsEkfRealDataset:
     dataset_id = "dataset_20261102_215815"
 
     def test_real_dataset_es_ekf_fusion(self):
+        _require_dataset(self.dataset_id)
         req = EsEkfRequest(dataset_id=self.dataset_id)
         res = es_ekf_service.run_filter(req)
 

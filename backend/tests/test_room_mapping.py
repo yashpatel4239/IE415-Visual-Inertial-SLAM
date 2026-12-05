@@ -4,8 +4,16 @@ import pytest
 from scipy.spatial.transform import Rotation as R_sci
 import cv2
 
+from backend.app.core.config import settings
 from backend.app.models.schemas import MappingRequest
 from backend.app.services.mapping_service import room_mapping_service
+
+
+def _require_dataset(dataset_id: str) -> None:
+    if not (settings.EXTRACTED_DIR / dataset_id).exists() and not (
+        settings.FALLBACK_DATA_DIR / "extracted" / dataset_id
+    ).exists():
+        pytest.skip(f"Real dataset '{dataset_id}' not present in F: or fallback storage.")
 
 
 class TestRoomMappingMathematics:
@@ -115,6 +123,7 @@ class TestRoomMappingRealDataset:
     dataset_id = "dataset_20261102_215815"
 
     def test_room_mapping_pipeline_execution(self):
+        _require_dataset(self.dataset_id)
         req = MappingRequest(dataset_id=self.dataset_id, primary_anchor_id=0)
         res = room_mapping_service.build_room_map(req)
 
@@ -142,6 +151,7 @@ class TestRoomMappingRealDataset:
 
     def test_room_map_persistence_run2_gives_identical_landmarks(self, tmp_path):
         """Test proving that run 2 with a saved room map gives identical landmark positions as run 1."""
+        _require_dataset(self.dataset_id)
         req1 = MappingRequest(dataset_id=self.dataset_id, primary_anchor_id=0)
         res1 = room_mapping_service.build_room_map(req1)
 
@@ -173,6 +183,7 @@ class TestRoomMappingRealDataset:
 
     def test_multi_marker_run1_rejects_false_id17_and_resolves_0_to_9(self):
         """Verify Run 1 (dataset_20261204_102248) rejects spurious ID 17, anchors at ID 0, and maps IDs 0-9."""
+        _require_dataset("dataset_20261204_102248")
         req = MappingRequest(dataset_id="dataset_20261204_102248")
         assert req.min_observations_for_landmark == 5
         assert req.allowed_marker_ids == list(range(10))

@@ -1,8 +1,16 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.core.config import settings
 from backend.app.main import app
 from backend.app.services.sync_service import sync_service
+
+
+def _require_dataset(dataset_id: str) -> None:
+    if not (settings.EXTRACTED_DIR / dataset_id).exists() and not (
+        settings.FALLBACK_DATA_DIR / "extracted" / dataset_id
+    ).exists():
+        pytest.skip(f"Real dataset '{dataset_id}' not present in F: or fallback storage.")
 
 
 @pytest.fixture
@@ -15,6 +23,7 @@ class TestCameraImuSyncReadiness:
 
     def test_sync_audit_clock_domains(self):
         """Verifies hardware clock domain synchronization between Camera2 REALTIME and IMU CLOCK_BOOTTIME."""
+        _require_dataset(self.dataset_id)
         result = sync_service.audit_camera_imu_sync(self.dataset_id)
         assert result.dataset_id == self.dataset_id
         assert result.synchronization_status == "HARDWARE_ALIGNED_MONOTONIC"
@@ -34,6 +43,7 @@ class TestCameraImuSyncReadiness:
 
     def test_sync_bracket_and_interpolation_stats(self):
         """Verifies high-rate IMU bracketing ensuring valid inter-frame kinematics interpolation."""
+        _require_dataset(self.dataset_id)
         result = sync_service.audit_camera_imu_sync(self.dataset_id)
         bracket = result.bracket_stats
         # At ~397 Hz IMU rate, camera exposure distance to nearest IMU sample must be < 3 ms
@@ -45,6 +55,7 @@ class TestCameraImuSyncReadiness:
 
     def test_extrinsics_not_calibrated_zero_fabrication(self):
         """Strictly verifies that camera-to-IMU extrinsics are reported NOT_CALIBRATED without fabrication."""
+        _require_dataset(self.dataset_id)
         result = sync_service.audit_camera_imu_sync(self.dataset_id)
         extrinsics = result.extrinsics
 
@@ -65,6 +76,7 @@ class TestCameraImuSyncReadiness:
 
     def test_sync_readiness_api_endpoints(self, client):
         """Tests FastAPI endpoints for sync readiness audit."""
+        _require_dataset(self.dataset_id)
         res1 = client.get(f"/api/v1/calibration/{self.dataset_id}/sync-readiness")
         assert res1.status_code == 200
         data1 = res1.json()

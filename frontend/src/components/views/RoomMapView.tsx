@@ -35,6 +35,7 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({ selectedDatasetId }) =
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [showEkfTrajectory, setShowEkfTrajectory] = useState<boolean>(true);
   const [showVisualTrajectory, setShowVisualTrajectory] = useState<boolean>(true);
+  const [showAxes, setShowAxes] = useState<boolean>(true);
 
   // Load existing results on dataset change (404 = not computed yet; non-404 errors are surfaced)
   useEffect(() => {
@@ -191,6 +192,13 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({ selectedDatasetId }) =
   };
 
   addProj([0, 0, 0]);
+  if (showAxes) {
+    addProj([1.0, 0, 0]);
+    addProj([0, 0, 1.0]);
+    if (viewMode === '3d') {
+      addProj([0, 1.0, 0]);
+    }
+  }
   mapResult?.landmarks.forEach((lm) => {
     addProj(lm.position_world);
     lm.corner_positions_world?.forEach((c) => addProj(c));
@@ -431,6 +439,16 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({ selectedDatasetId }) =
                   </span>
                 </label>
               )}
+
+              <label className="flex items-center space-x-1.5 cursor-pointer text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={showAxes}
+                  onChange={(e) => setShowAxes(e.target.checked)}
+                  className="rounded bg-slate-900 border-slate-700 text-rose-500 focus:ring-0"
+                />
+                <span>Show axes</span>
+              </label>
             </div>
           </div>
 
@@ -470,71 +488,189 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({ selectedDatasetId }) =
 
             {mapResult && (
               <svg width="100%" height="100%" viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="w-full h-full">
-                {/* Background Grid */}
-                <defs>
-                  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" strokeWidth="0.8" />
-                  </pattern>
-                </defs>
-                <rect width="100%" height="100%" fill="url(#grid)" />
-
-                {/* 3D Reference Floor Grid at floorY */}
-                {viewMode === '3d' && (() => {
+                {/* World Reference Floor Grid (1 m spacing + metre ticks) */}
+                {(() => {
+                  const gridY = viewMode === '3d' ? floorY : 0;
                   const gridLines: React.ReactNode[] = [];
                   const gxMin = Math.floor(
-                    Math.min(0, ...(mapResult.landmarks.map((l) => l.position_world[0])), ...(mapResult.trajectory.map((t) => t.position_world[0])))
+                    Math.min(
+                      0,
+                      ...mapResult.landmarks.map((l) => l.position_world[0]),
+                      ...mapResult.trajectory.map((t) => t.position_world[0])
+                    )
                   ) - 1;
                   const gxMax = Math.ceil(
-                    Math.max(1, ...(mapResult.landmarks.map((l) => l.position_world[0])), ...(mapResult.trajectory.map((t) => t.position_world[0])))
+                    Math.max(
+                      1,
+                      ...mapResult.landmarks.map((l) => l.position_world[0]),
+                      ...mapResult.trajectory.map((t) => t.position_world[0])
+                    )
                   ) + 1;
                   const gzMin = Math.floor(
-                    Math.min(0, ...(mapResult.landmarks.map((l) => l.position_world[2])), ...(mapResult.trajectory.map((t) => t.position_world[2])))
+                    Math.min(
+                      0,
+                      ...mapResult.landmarks.map((l) => l.position_world[2]),
+                      ...mapResult.trajectory.map((t) => t.position_world[2])
+                    )
                   ) - 1;
                   const gzMax = Math.ceil(
-                    Math.max(1, ...(mapResult.landmarks.map((l) => l.position_world[2])), ...(mapResult.trajectory.map((t) => t.position_world[2])))
+                    Math.max(
+                      1,
+                      ...mapResult.landmarks.map((l) => l.position_world[2]),
+                      ...mapResult.trajectory.map((t) => t.position_world[2])
+                    )
                   ) + 1;
 
                   for (let gx = gxMin; gx <= gxMax; gx += 1) {
-                    const [x1, y1] = toSvg([gx, floorY, gzMin]);
-                    const [x2, y2] = toSvg([gx, floorY, gzMax]);
+                    const [x1, y1] = toSvg([gx, gridY, gzMin]);
+                    const [x2, y2] = toSvg([gx, gridY, gzMax]);
+                    const isMajor = gx === 0;
                     gridLines.push(
-                      <line key={`gx-${gx}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#1e293b" strokeWidth="1" opacity="0.7" />
+                      <line
+                        key={`gx-${gx}`}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={isMajor ? '#334155' : '#1e293b'}
+                        strokeWidth={isMajor ? '1.3' : '1'}
+                        opacity="0.75"
+                      />
+                    );
+                    const [tx, ty] = toSvg([gx, gridY, gzMin]);
+                    gridLines.push(
+                      <text
+                        key={`gx-lbl-${gx}`}
+                        x={tx}
+                        y={ty + 11}
+                        fill="#64748b"
+                        fontSize="9"
+                        textAnchor="middle"
+                        fontFamily="monospace"
+                        paintOrder="stroke"
+                        stroke="#020617"
+                        strokeWidth="2.5"
+                      >
+                        {`${gx} m`}
+                      </text>
                     );
                   }
                   for (let gz = gzMin; gz <= gzMax; gz += 1) {
-                    const [x1, y1] = toSvg([gxMin, floorY, gz]);
-                    const [x2, y2] = toSvg([gxMax, floorY, gz]);
+                    const [x1, y1] = toSvg([gxMin, gridY, gz]);
+                    const [x2, y2] = toSvg([gxMax, gridY, gz]);
+                    const isMajor = gz === 0;
                     gridLines.push(
-                      <line key={`gz-${gz}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#1e293b" strokeWidth="1" opacity="0.7" />
+                      <line
+                        key={`gz-${gz}`}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={isMajor ? '#334155' : '#1e293b'}
+                        strokeWidth={isMajor ? '1.3' : '1'}
+                        opacity="0.75"
+                      />
                     );
+                    if (gz !== gzMin) {
+                      const [tx, ty] = toSvg([gxMin, gridY, gz]);
+                      gridLines.push(
+                        <text
+                          key={`gz-lbl-${gz}`}
+                          x={tx - 6}
+                          y={ty + 3}
+                          fill="#64748b"
+                          fontSize="9"
+                          textAnchor="end"
+                          fontFamily="monospace"
+                          paintOrder="stroke"
+                          stroke="#020617"
+                          strokeWidth="2.5"
+                        >
+                          {`${gz} m`}
+                        </text>
+                      );
+                    }
                   }
                   return <g>{gridLines}</g>;
                 })()}
 
-                {/* World Frame Origin Axes (Anchor Marker) */}
-                {(() => {
+                {/* World Frame Origin Axes (Marker 0, 1.0 m with arrowheads & labels) */}
+                {showAxes && (() => {
                   const [ox, oy] = toSvg([0, 0, 0]);
-                  const [xx, xy] = toSvg([0.5, 0, 0]);
-                  const [yx, yy] = toSvg([0, 0.5, 0]);
-                  const [zx, zy] = toSvg([0, 0, 0.5]);
+                  const axesSpec: Array<{
+                    key: string;
+                    tip: [number, number, number];
+                    color: string;
+                    label: string;
+                    visible: boolean;
+                    dyOffset: number;
+                  }> = [
+                    { key: 'x', tip: [1.0, 0, 0], color: '#ef4444', label: '+X (right)', visible: true, dyOffset: -4 },
+                    { key: 'y', tip: [0, 1.0, 0], color: '#22c55e', label: '+Y (down)', visible: viewMode === '3d', dyOffset: 10 },
+                    { key: 'z', tip: [0, 0, 1.0], color: '#3b82f6', label: '+Z (out of wall)', visible: true, dyOffset: -6 },
+                  ];
+
                   return (
                     <g>
-                      <line x1={ox} y1={oy} x2={xx} y2={xy} stroke="#ef4444" strokeWidth="2.5" />
-                      <text x={xx + 4} y={xy + 4} fill="#ef4444" fontSize="10" fontFamily="monospace">
-                        +X
-                      </text>
-                      {viewMode === '3d' && (
-                        <>
-                          <line x1={ox} y1={oy} x2={yx} y2={yy} stroke="#10b981" strokeWidth="2.5" />
-                          <text x={yx + 4} y={yy + 4} fill="#10b981" fontSize="10" fontFamily="monospace">
-                            +Y
-                          </text>
-                        </>
-                      )}
-                      <line x1={ox} y1={oy} x2={zx} y2={zy} stroke="#38bdf8" strokeWidth="2.5" />
-                      <text x={zx + 4} y={zy - 4} fill="#38bdf8" fontSize="10" fontFamily="monospace">
-                        +Z
-                      </text>
+                      {axesSpec
+                        .filter((ax) => ax.visible)
+                        .map((ax) => {
+                          const [tx, ty] = toSvg(ax.tip);
+                          const dx = tx - ox;
+                          const dy = ty - oy;
+                          const len = Math.hypot(dx, dy);
+                          if (len < 1e-3) return null;
+                          const ux = dx / len;
+                          const uy = dy / len;
+                          const px = -uy;
+                          const py = ux;
+                          const arrowLen = Math.min(10, len * 0.35);
+                          const arrowHalfW = 4;
+                          const bx = tx - ux * arrowLen;
+                          const by = ty - uy * arrowLen;
+                          const p1x = bx + px * arrowHalfW;
+                          const p1y = by + py * arrowHalfW;
+                          const p2x = bx - px * arrowHalfW;
+                          const p2y = by - py * arrowHalfW;
+
+                          // Offset label beyond the arrowhead so it never overlaps Marker 0's box or ANCHOR label
+                          const lx = tx + ux * 10;
+                          const ly = ty + uy * 10 + ax.dyOffset;
+                          const anchor: 'start' | 'end' | 'middle' =
+                            ux > 0.25 ? 'start' : ux < -0.25 ? 'end' : 'middle';
+
+                          return (
+                            <g key={ax.key}>
+                              <line
+                                x1={ox}
+                                y1={oy}
+                                x2={bx}
+                                y2={by}
+                                stroke={ax.color}
+                                strokeWidth="2.6"
+                                strokeLinecap="round"
+                              />
+                              <polygon
+                                points={`${tx.toFixed(1)},${ty.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}`}
+                                fill={ax.color}
+                              />
+                              <text
+                                x={lx}
+                                y={ly}
+                                fill={ax.color}
+                                fontSize="10.5"
+                                fontWeight="600"
+                                textAnchor={anchor}
+                                fontFamily="monospace"
+                                paintOrder="stroke"
+                                stroke="#020617"
+                                strokeWidth="3.5"
+                              >
+                                {ax.label}
+                              </text>
+                            </g>
+                          );
+                        })}
                     </g>
                   );
                 })()}
@@ -631,11 +767,14 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({ selectedDatasetId }) =
                         {/* Label */}
                         <text
                           x="0"
-                          y="24"
+                          y={isAnchor ? 27 : 24}
                           fill="#94a3b8"
                           fontSize="9"
                           textAnchor="middle"
                           fontFamily="monospace"
+                          paintOrder="stroke"
+                          stroke="#020617"
+                          strokeWidth="2.5"
                         >
                           {isAnchor
                             ? 'ANCHOR (0,0,0)'
@@ -697,6 +836,97 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({ selectedDatasetId }) =
                 >
                   Reset
                 </button>
+              </div>
+            )}
+
+            {/* Fixed Bottom-Left Corner Orientation Gizmo (rotates with camera orbit) */}
+            {mapResult && showAxes && (() => {
+              const cx = 48;
+              const cy = 48;
+              const armLen = 28;
+              const rawAxes: Array<{ key: string; dir: [number, number, number]; color: string; label: string }> = [
+                { key: 'X', dir: [1, 0, 0], color: '#ef4444', label: 'X' },
+                { key: 'Y', dir: [0, 1, 0], color: '#22c55e', label: 'Y' },
+                { key: 'Z', dir: [0, 0, 1], color: '#3b82f6', label: 'Z' },
+              ];
+              const projectedAxes = rawAxes
+                .map((ax) => {
+                  const [x, y, z] = ax.dir;
+                  if (viewMode === '2d') {
+                    return { ...ax, sx: cx + x * armLen, sy: cy - z * armLen, depth: y === 1 ? -1 : 0 };
+                  }
+                  const xr = x * cosY - z * sinY;
+                  const zr = x * sinY + z * cosY;
+                  const vUp = -y;
+                  const u = xr;
+                  const v = vUp * cosP + zr * sinP;
+                  const depth = vUp * sinP - zr * cosP;
+                  return { ...ax, sx: cx + u * armLen, sy: cy - v * armLen, depth };
+                })
+                .sort((a, b) => a.depth - b.depth);
+
+              return (
+                <div className="pointer-events-none absolute bottom-3 left-3 bg-slate-900/90 border border-slate-800 rounded-lg p-1 shadow-md">
+                  <svg width="96" height="96" viewBox="0 0 96 96">
+                    <circle cx={cx} cy={cy} r="36" fill="#0f172a" fillOpacity="0.65" stroke="#1e293b" strokeWidth="1" />
+                    <circle cx={cx} cy={cy} r="2.5" fill="#cbd5e1" />
+                    {projectedAxes.map((ax) => {
+                      const dx = ax.sx - cx;
+                      const dy = ax.sy - cy;
+                      const len = Math.hypot(dx, dy);
+                      const ux = len > 1e-3 ? dx / len : 0;
+                      const uy = len > 1e-3 ? dy / len : 0;
+                      const px = -uy;
+                      const py = ux;
+                      const aLen = Math.min(7, len * 0.4);
+                      const bx = ax.sx - ux * aLen;
+                      const by = ax.sy - uy * aLen;
+                      const p1x = bx + px * 2.8;
+                      const p1y = by + py * 2.8;
+                      const p2x = bx - px * 2.8;
+                      const p2y = by - py * 2.8;
+                      const lx = ax.sx + ux * 9;
+                      const ly = ax.sy + uy * 9 + 3;
+                      return (
+                        <g key={ax.key}>
+                          <line
+                            x1={cx}
+                            y1={cy}
+                            x2={len > 3 ? bx : ax.sx}
+                            y2={len > 3 ? by : ax.sy}
+                            stroke={ax.color}
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                          />
+                          {len > 5 && (
+                            <polygon
+                              points={`${ax.sx.toFixed(1)},${ax.sy.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}`}
+                              fill={ax.color}
+                            />
+                          )}
+                          <text
+                            x={lx}
+                            y={ly}
+                            fill={ax.color}
+                            fontSize="9.5"
+                            fontWeight="bold"
+                            textAnchor="middle"
+                            fontFamily="monospace"
+                          >
+                            {ax.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              );
+            })()}
+
+            {/* Grid Scale Legend */}
+            {mapResult && (
+              <div className="pointer-events-none absolute bottom-3 right-3 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 text-[10px] text-slate-300 font-mono shadow-sm">
+                grid = 1 m
               </div>
             )}
           </div>

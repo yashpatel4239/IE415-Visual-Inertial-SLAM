@@ -3,8 +3,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from backend.app.core.config import settings
 from backend.app.services.evaluation_service import evaluation_service
 from backend.app.models.schemas import EvaluationRequest, MarkerInnovationLog
+
+
+def _require_dataset(dataset_id: str) -> None:
+    if not (settings.EXTRACTED_DIR / dataset_id).exists() and not (
+        settings.FALLBACK_DATA_DIR / "extracted" / dataset_id
+    ).exists():
+        pytest.skip(f"Real dataset '{dataset_id}' not present in F: or fallback storage.")
 
 
 def test_umeyama_alignment_se3_rigid():
@@ -128,6 +136,7 @@ def test_loop_closure_from_innovations_no_fabrication():
 
 def test_real_dataset_evaluation_service():
     """Verify evaluation service runs on real dataset dataset_20261102_215815 without error."""
+    _require_dataset("dataset_20261102_215815")
     req = EvaluationRequest(
         dataset_id="dataset_20261102_215815",
         closed_loop=False,
@@ -365,6 +374,7 @@ wp_D,3.0,0.0,0.0
 
 def test_real_dataset_stop_detection():
     """Verify stationary stop detection runs on real dataset dataset_20261102_215815."""
+    _require_dataset("dataset_20261102_215815")
     stops = evaluation_service.detect_stationary_intervals("dataset_20261102_215815")
     assert len(stops) >= 2
     for s in stops:

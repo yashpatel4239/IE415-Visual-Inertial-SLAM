@@ -9,8 +9,14 @@ from backend.app.core.config import Settings, settings
 from backend.app.services.dataset_service import DatasetService, dataset_service
 
 
+def _require_f_drive() -> None:
+    if not Path(r"F:\\").exists() or not settings.storage_accessible:
+        pytest.skip("F: drive storage is not mounted or not writable in this environment.")
+
+
 def test_storage_paths_configured_to_f_drive():
     r"""Verify that default settings point to F:\IE415_DATA and its subdirectories."""
+    _require_f_drive()
     assert str(settings.PRIMARY_DATA_DIR).lower() == r"f:\ie415_data"
     assert str(settings.UPLOAD_DIR).lower() == r"f:\ie415_data\uploads"
     assert str(settings.EXTRACTED_DIR).lower() == r"f:\ie415_data\extracted"
@@ -20,12 +26,14 @@ def test_storage_paths_configured_to_f_drive():
 
 def test_tempfile_configured_to_f_drive():
     r"""Verify that Python's tempfile module is pointed to F:\IE415_DATA\temp."""
+    _require_f_drive()
     assert tempfile.tempdir is not None
     assert str(Path(tempfile.tempdir)).lower() == r"f:\ie415_data\temp"
 
 
 def test_health_endpoint_reports_f_storage(test_client: TestClient):
     """Verify /health endpoint returns accurate storage configuration details."""
+    _require_f_drive()
     resp = test_client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
@@ -37,6 +45,7 @@ def test_health_endpoint_reports_f_storage(test_client: TestClient):
 
 def test_safe_directory_creation_and_write_probe():
     """Verify ensure_directories creates dirs and runs write probe cleanly."""
+    _require_f_drive()
     success = settings.ensure_directories()
     assert success is True
     assert settings.UPLOAD_DIR.exists()
@@ -64,6 +73,7 @@ def test_error_handling_when_drive_unavailable(monkeypatch):
 
 def test_upload_api_stores_on_f_drive(test_client: TestClient, valid_dataset_zip: Path):
     r"""Verify that uploading a dataset writes to F:\IE415_DATA\uploads and extracts to F:\IE415_DATA\extracted."""
+    _require_f_drive()
     dataset_id = "test_f_drive_storage"
     upload_filename = f"{dataset_id}.zip"
 

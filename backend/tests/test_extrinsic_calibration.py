@@ -5,9 +5,17 @@ import cv2
 from fastapi.testclient import TestClient
 from scipy.spatial.transform import Rotation as R_sci
 
+from backend.app.core.config import settings
 from backend.app.main import app
 from backend.app.models.schemas import ExtrinsicCalibrationRequest
 from backend.app.services.extrinsic_calibration_service import extrinsic_calibration_service
+
+
+def _require_dataset(dataset_id: str) -> None:
+    if not (settings.EXTRACTED_DIR / dataset_id).exists() and not (
+        settings.FALLBACK_DATA_DIR / "extracted" / dataset_id
+    ).exists():
+        pytest.skip(f"Real dataset '{dataset_id}' not present in F: or fallback storage.")
 
 
 @pytest.fixture
@@ -87,6 +95,7 @@ class TestExtrinsicCalibrationRealDataset:
     dataset_id = "dataset_20261102_215815"
 
     def test_rotational_calibration_execution(self):
+        _require_dataset(self.dataset_id)
         req = ExtrinsicCalibrationRequest(dataset_id=self.dataset_id)
         res = extrinsic_calibration_service.calibrate_rotational_extrinsics(req)
 
@@ -118,6 +127,7 @@ class TestExtrinsicCalibrationRealDataset:
         assert len(res.gyro_bias_used) == 3
 
     def test_calibration_api_endpoint(self, client):
+        _require_dataset(self.dataset_id)
         response = client.post(
             f"/api/v1/calibration/{self.dataset_id}/calibrate-extrinsics",
             json={"dataset_id": self.dataset_id},

@@ -3,9 +3,21 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.core.config import settings
 from backend.app.main import app
 from backend.app.services.imu_service import imu_service
 from backend.app.models.schemas import PreintegrationRequest, DeadReckoningRequest
+
+
+def _has_dataset(dataset_id: str) -> bool:
+    return (settings.EXTRACTED_DIR / dataset_id).exists() or (
+        settings.FALLBACK_DATA_DIR / "extracted" / dataset_id
+    ).exists()
+
+
+def _require_dataset(dataset_id: str) -> None:
+    if not _has_dataset(dataset_id):
+        pytest.skip(f"Real dataset '{dataset_id}' not present in F: or fallback storage.")
 
 
 @pytest.fixture
@@ -111,6 +123,7 @@ def test_synthetic_preintegration_constant_acceleration():
 
 def test_real_dataset_imu_analysis(client: TestClient):
     """Test GET /api/v1/imu/analysis/{dataset_id} endpoint with actual recorded dataset."""
+    _require_dataset("dataset_20261102_190509")
     response = client.get("/api/v1/imu/analysis/dataset_20261102_190509")
     assert response.status_code == 200
     data = response.json()
@@ -135,6 +148,7 @@ def test_real_dataset_imu_analysis(client: TestClient):
 
 def test_real_dataset_preintegration_endpoint(client: TestClient):
     """Test POST /api/v1/imu/preintegrate endpoint between keyframes."""
+    _require_dataset("dataset_20261102_190509")
     payload = {
         "dataset_id": "dataset_20261102_190509",
         "start_frame_index": 0,
@@ -155,6 +169,7 @@ def test_real_dataset_preintegration_endpoint(client: TestClient):
 
 def test_real_dataset_dead_reckoning_endpoint(client: TestClient):
     """Test POST /api/v1/imu/dead-reckon endpoint and check trajectory computation."""
+    _require_dataset("dataset_20261102_190509")
     payload = {
         "dataset_id": "dataset_20261102_190509",
         "use_gravity_alignment": True,
@@ -181,30 +196,31 @@ def test_real_dataset_dead_reckoning_endpoint(client: TestClient):
 
 def test_imu_length_mismatch_regression():
     """Regression test: verify analyze_imu, dead_reckon, and preintegrate handle mismatched array lengths (14622 vs 14620)."""
-    # 1. Test directly on real dataset dataset_20261102_215815 which has 14622 acc and 14620 gyr samples
-    analysis = imu_service.analyze_imu("dataset_20261102_215815")
-    assert analysis.diagnostics_accel.sample_count == 14622
-    assert analysis.diagnostics_gyro.sample_count == 14620
-    assert len(analysis.subsampled_accel) > 0
-    assert len(analysis.subsampled_gyro) > 0
+    # 1. Test directly on real dataset dataset_20261102_215815 when present
+    if _has_dataset("dataset_20261102_215815"):
+        analysis = imu_service.analyze_imu("dataset_20261102_215815")
+        assert analysis.diagnostics_accel.sample_count == 14622
+        assert analysis.diagnostics_gyro.sample_count == 14620
+        assert len(analysis.subsampled_accel) > 0
+        assert len(analysis.subsampled_gyro) > 0
 
-    dead_reck_req = DeadReckoningRequest(
-        dataset_id="dataset_20261102_215815",
-        use_gravity_alignment=True,
-        use_measured_bias=True,
-        decimation_step=10,
-    )
-    dr_result = imu_service.dead_reckon(dead_reck_req)
-    assert dr_result.total_samples == 14622
-    assert len(dr_result.trajectory) > 0
+        dead_reck_req = DeadReckoningRequest(
+            dataset_id="dataset_20261102_215815",
+            use_gravity_alignment=True,
+            use_measured_bias=True,
+            decimation_step=10,
+        )
+        dr_result = imu_service.dead_reckon(dead_reck_req)
+        assert dr_result.total_samples == 14622
+        assert len(dr_result.trajectory) > 0
 
-    preint_req = PreintegrationRequest(
-        dataset_id="dataset_20261102_215815",
-        start_frame_index=0,
-        end_frame_index=50,
-    )
-    preint_res = imu_service.preintegrate(preint_req)
-    assert preint_res.imu_sample_count > 0
+        preint_req = PreintegrationRequest(
+            dataset_id="dataset_20261102_215815",
+            start_frame_index=0,
+            end_frame_index=50,
+        )
+        preint_res = imu_service.preintegrate(preint_req)
+        assert preint_res.imu_sample_count > 0
 
     # 2. Test with synthetic mismatched arrays (14622 vs 14620)
     N_acc = 14622

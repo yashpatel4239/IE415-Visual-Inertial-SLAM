@@ -4,9 +4,17 @@ import pytest
 import cv2
 from fastapi.testclient import TestClient
 
+from backend.app.core.config import settings
 from backend.app.main import app
 from backend.app.services.visual_odometry_service import visual_odometry_service
 from backend.app.models.schemas import VisualOdometryRequest
+
+
+def _require_dataset(dataset_id: str) -> None:
+    if not (settings.EXTRACTED_DIR / dataset_id).exists() and not (
+        settings.FALLBACK_DATA_DIR / "extracted" / dataset_id
+    ).exists():
+        pytest.skip(f"Real dataset '{dataset_id}' not present in F: or fallback storage.")
 
 
 @pytest.fixture
@@ -104,6 +112,7 @@ class TestVisualOdometryRealDataset:
 
     def test_insufficient_parallax_same_frame(self):
         """Verifies safe rejection when comparing frame to itself."""
+        _require_dataset(self.dataset_id)
         res = visual_odometry_service.estimate_relative_pose(
             dataset_id=self.dataset_id,
             frame_idx_0=0,
@@ -116,6 +125,7 @@ class TestVisualOdometryRealDataset:
 
     def test_relative_pose_with_parallax(self):
         """Verifies 5-point Essential Matrix estimation on frame pair with adequate baseline."""
+        _require_dataset(self.dataset_id)
         res = visual_odometry_service.estimate_relative_pose(
             dataset_id=self.dataset_id,
             frame_idx_0=0,
@@ -141,6 +151,7 @@ class TestVisualOdometryRealDataset:
 
     def test_sequence_tracking(self):
         """Verifies sequential keyframe tracking and trajectory accumulation."""
+        _require_dataset(self.dataset_id)
         req = VisualOdometryRequest(
             dataset_id=self.dataset_id,
             start_frame=0,
@@ -164,6 +175,7 @@ class TestVisualOdometryApiEndpoints:
     dataset_id = "dataset_20261102_190509"
 
     def test_get_relative_pose_endpoint(self, client):
+        _require_dataset(self.dataset_id)
         response = client.get(
             f"/api/v1/vision/{self.dataset_id}/relative-pose",
             params={"frame_0": 0, "frame_1": 10, "max_features": 250},
@@ -177,6 +189,7 @@ class TestVisualOdometryApiEndpoints:
         assert len(data["rotation_euler_deg"]) == 3
 
     def test_post_visual_odometry_endpoint(self, client):
+        _require_dataset(self.dataset_id)
         payload = {
             "dataset_id": self.dataset_id,
             "start_frame": 0,
