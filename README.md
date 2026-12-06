@@ -5,7 +5,7 @@ A smartphone records camera frames and IMU data while walking through a room tha
 
 ---
 
-Demo video: https://youtube.com/shorts/FabNpWo_FLM
+**Demo video: https://youtube.com/shorts/FabNpWo_FLM**
 
 ## 1. Results at a glance
 
