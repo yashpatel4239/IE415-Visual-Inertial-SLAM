@@ -5,8 +5,7 @@ A smartphone records camera frames and IMU data while walking through a room tha
 
 ---
 
-**Course:** IE415 – Control of Autonomous Systems  
-**Group 8:** Patel Yash (202401109), Patel Rashi (202401154), Priyanshi Kotadiya (202401097)
+Demo video: https://youtube.com/shorts/FabNpWo_FLM
 
 ## 1. Results at a glance
 
@@ -192,37 +191,4 @@ Details and coordinate conventions: [`docs/dataset_specification.md`](docs/datas
 
 ---
 
-## 8. Limitations
 
-- No independent ground-truth trajectory; metrics are relative to marker poses. The tape-measured marker distance is a limited external scale check.
-- Markers far from marker 0 depend on IMU bridging; repeat runs disagree by metres there.
-- No separate difficult-condition experiment (e.g. low light or rapid motion) and no real-run relocalization against a saved map. Run 2 covers temporary marker loss; Run 3 rebuilds its own map.
-- Visual odometry is not fused into the EKF.
-- Lever arm between camera and IMU is assumed zero.
-- Tested on one phone (OPPO F25 Pro, CPH2603) and one room.
-
----
-
-## 9. What is ours and what is reused
-
-- **Written by us** (with AI-assisted coding): Android recorder, dataset ingestion and sync, calibration workflow, marker-map building, ES-EKF, evaluation metrics, dashboard.
-- **Libraries used**: OpenCV (corner detection, calibration, ArUco, solvePnP), NumPy/SciPy, FastAPI, React, Three.js, CameraX/Camera2.
-
----
-
-## 10. Submission contents
-
-The course requires the following deliverables (filenames below are suggested; check the actual submission package):
-
-- `01_Proposal.pdf`
-- `02_Technical_Report.pdf`
-- `03_Source_Code.zip` (including this README and build instructions)
-- `04_Datasets/` (at least one representative recorded dataset with metadata)
-- `05_Demo_Video.mp4`
-- `06_Presentation.pptx`
-- `07_System_Design.pdf`
-- Working prototype and final live demonstration
-
-A prebuilt Android APK and GitHub repository link may also be provided for convenience.
-
-Recorded dataset IDs: Run 1 — `dataset_20261204_102248`; Run 2 — `dataset_20261204_121513`; Run 3 — `dataset_20261204_163624`.
